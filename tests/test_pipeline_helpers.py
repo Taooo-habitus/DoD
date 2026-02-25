@@ -79,8 +79,24 @@ def test_normalize_if_needed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
 
     calls = {}
 
-    def fake_normalize(path, out_dir, dpi, image_format, max_pages):
-        calls["args"] = (path, out_dir, dpi, image_format, max_pages)
+    def fake_normalize(
+        path,
+        out_dir,
+        dpi,
+        image_format,
+        max_pages,
+        pdf_thread_count,
+        pdf_render_batch_size,
+    ):
+        calls["args"] = (
+            path,
+            out_dir,
+            dpi,
+            image_format,
+            max_pages,
+            pdf_thread_count,
+            pdf_render_batch_size,
+        )
         return [out_dir / "page_0001.png"]
 
     monkeypatch.setattr(pipeline, "normalize_to_images", fake_normalize)
@@ -95,7 +111,9 @@ def test_normalize_if_needed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
         cfg, input_path, images_dir, cast(TextExtractor, RequiresImages())
     )
     assert result == [images_dir / "page_0001.png"]
-    assert calls["args"][-1] == 2
+    assert calls["args"][4] == 2
+    assert calls["args"][5] == cfg.normalize.pdf_thread_count
+    assert calls["args"][6] == cfg.normalize.pdf_render_batch_size
 
     assert (
         pipeline._normalize_if_needed(

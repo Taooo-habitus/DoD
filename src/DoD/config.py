@@ -13,6 +13,8 @@ class NormalizeConfig:
     dpi: int = 200
     image_format: str = "png"
     max_pages: Optional[int] = None
+    pdf_thread_count: int = 4
+    pdf_render_batch_size: int = 32
 
 
 @dataclass
