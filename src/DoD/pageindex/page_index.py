@@ -499,7 +499,25 @@ async def toc_transformer(toc_content: str, model: Optional[str] = None) -> Any:
         return cleaned_response
 
     last_complete = get_json_content(last_complete)
+    loop_iter = 0
+    max_continue_loops = 64
+    no_progress_loops = 0
     while not (if_complete == "yes" and finish_reason == "finished"):
+        loop_iter += 1
+        if loop_iter == 1 or loop_iter % 10 == 0:
+            logger.info(
+                "TOC transformer continue loop=%s complete=%s finish_reason=%s current_chars=%s",
+                loop_iter,
+                if_complete,
+                finish_reason,
+                len(last_complete),
+            )
+        if loop_iter > max_continue_loops:
+            raise RuntimeError(
+                "toc_transformer exceeded max continuation loops without completion."
+            )
+
+        previous_length = len(last_complete)
         position = last_complete.rfind("}")
         if position != -1:
             last_complete = last_complete[: position + 2]
@@ -519,15 +537,49 @@ async def toc_transformer(toc_content: str, model: Optional[str] = None) -> Any:
             model=model, prompt=prompt
         )
 
-        if new_complete.startswith("```json"):
-            new_complete = get_json_content(new_complete)
+        new_complete = get_json_content(new_complete)
+        if new_complete:
             last_complete = last_complete + new_complete
 
         if_complete = await check_if_toc_transformation_is_complete(
             toc_content, last_complete, model
         )
+        if len(last_complete) <= previous_length:
+            no_progress_loops += 1
+        else:
+            no_progress_loops = 0
+        if no_progress_loops >= 3:
+            raise RuntimeError(
+                "toc_transformer made no progress for 3 continuation loops."
+            )
 
-    last_complete = json.loads(last_complete)
+    logger.info(
+        "TOC transformer complete after loops=%s final_chars=%s",
+        loop_iter,
+        len(last_complete),
+    )
+
+    parsed_objects: List[Dict[str, Any]] = []
+    decoder = json.JSONDecoder()
+    json_blob = get_json_content(last_complete).strip()
+    cursor = 0
+    while cursor < len(json_blob):
+        while cursor < len(json_blob) and json_blob[cursor].isspace():
+            cursor += 1
+        if cursor >= len(json_blob):
+            break
+        try:
+            obj, end = decoder.raw_decode(json_blob, cursor)
+        except json.JSONDecodeError:
+            break
+        if isinstance(obj, dict):
+            parsed_objects.append(obj)
+        cursor = end
+
+    if parsed_objects:
+        last_complete = parsed_objects[-1]
+    else:
+        last_complete = json.loads(json_blob)
 
     cleaned_response = convert_page_to_int(last_complete["table_of_contents"])
     return cleaned_response
