@@ -169,6 +169,8 @@ def _normalize_if_needed(
         dpi=cfg.normalize.dpi,
         image_format=cfg.normalize.image_format,
         max_pages=cfg.normalize.max_pages,
+        pdf_thread_count=cfg.normalize.pdf_thread_count,
+        pdf_render_batch_size=cfg.normalize.pdf_render_batch_size,
     )
 
 

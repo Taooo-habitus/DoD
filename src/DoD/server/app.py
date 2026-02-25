@@ -454,7 +454,7 @@ async def _lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="DoD Server", version="0.1.1", lifespan=_lifespan)
+app = FastAPI(title="DoD Server", version="0.1.3", lifespan=_lifespan)
 
 
 async def _get_job_or_404(job_ref_or_id: str) -> JobRecord:
